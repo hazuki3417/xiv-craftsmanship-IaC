@@ -1,0 +1,87 @@
+name: xiv-craftsmanship
+
+services:
+  caddy:
+    image: ${CADDY_IMAGE:?CADDY_IMAGE is required}
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME:?DOMAIN_NAME is required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [frontend]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE is required}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8080
+      PORT: "3000"
+    networks: [frontend, application]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3000"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  api:
+    image: ${API_IMAGE:?API_IMAGE is required}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      STAGE: production
+      PORT: "8080"
+      POSTGRE_SQL_HOST: db:5432
+      POSTGRE_SQL_USERNAME: example
+      POSTGRE_SQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRE_SQL_DB: example
+    networks: [application, database]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  db:
+    image: ${DB_IMAGE:?DB_IMAGE is required}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: example
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: example
+    volumes:
+      - /var/lib/postgresql/data
+      - ./db-ready.sh:/docker-entrypoint-initdb.d/zz-ready.sh:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f \"$$PGDATA/.seed-complete\" && pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+
+networks:
+  frontend:
+  application:
+  database:
+    internal: true
+
+volumes:
+  caddy_data:
+  caddy_config:
