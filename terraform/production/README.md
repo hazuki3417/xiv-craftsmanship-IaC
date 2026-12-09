@@ -1,6 +1,12 @@
 # Production
 
-本番インフラ専用root module。現在はProviderとS3 backendのみ定義し、AWSリソースは未定義。
+本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。EC2・IAM・DNSは後続工程。
+
+## ネットワーク
+
+専用VPC（10.42.0.0/16）、Public Subnet（10.42.1.0/24、ap-northeast-1a）、Internet Gateway、専用Route Tableを定義する。CIDR・AZ・リージョンは変数で変更可能。リージョンを変更する際はAZも合わせて変更する。既存ネットワークとのCIDR重複や対象AZの利用可否はapply前に確認する。
+
+EC2用Security GroupはIPv4のTCP 80/443のみ受信を許可する。SSH・Web内部ポート・API・DBの受信ルールは定義しない。外向き通信はSSM、GHCR、OS更新等のため許可する。Public Subnetの自動Public IP割当は無効とし、EC2側で明示的に公開IPを確保する。NAT Gateway、IPv6、Private Subnetは定義しない。
 
 ## 静的検証（AWS認証不要）
 
