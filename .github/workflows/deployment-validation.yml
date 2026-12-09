@@ -8,6 +8,7 @@ on:
       - ".github/workflows/deployment-validation.yml"
       - ".github/workflows/production-deployment.yml"
       - ".github/workflows/production-monitor.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
