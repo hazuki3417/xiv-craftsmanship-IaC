@@ -7,6 +7,7 @@ on:
       - "deployment/**"
       - ".github/workflows/deployment-validation.yml"
       - ".github/workflows/production-deployment.yml"
+      - ".github/workflows/production-monitor.yml"
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,8 @@ jobs:
           bash -n validate-release.sh
           bash -n deploy.sh
           bash -n wait-ssm.sh
+          bash -n check-https.sh
+          bash -n maintenance.sh
           sh -n db-ready.sh
       - name: Validate Run Command request without AWS
         run: python3 test-ssm-request.py

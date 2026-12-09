@@ -1,0 +1,24 @@
+name: Ops / Production Health Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-health-check
+  cancel-in-progress: false
+
+jobs:
+  https:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DOMAIN_NAME: ${{ vars.PRODUCTION_MONITOR_DOMAIN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check public HTTPS
+        run: bash deployment/check-https.sh "$DOMAIN_NAME"
