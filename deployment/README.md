@@ -1,10 +1,20 @@
 # Deployment
 
-本番用ComposeとCaddy設定。AWSの構築はTerraform、アプリケーションの起動・更新はComposeで行う。EC2上のdeploy.shでデプロイ・ロールバックを管理する。GitHub Actionsからの配布は後続工程。
+本番用ComposeとCaddy設定。AWSの構築はTerraform、アプリケーションの起動・更新はComposeで行う。EC2上のdeploy.shでデプロイ・ロールバックを管理する。GitHub ActionsからSSM経由で配布・実行する。
 
 ## CD認証
 
-Terraformで定義するデプロイ専用RoleをGitHub OIDCで引き受け、SSM Run Commandで本番EC2を操作する。GitHub production Environmentのmain限定設定が必須。詳細は[Production](../terraform/production/README.md)を参照。Workflow実装・Environment設定・Secrets配布は後続工程。
+Terraformで定義するデプロイ専用RoleをGitHub OIDCで引き受け、SSM Run Commandで本番EC2を操作する。GitHub production Environmentのmain限定設定が必須。詳細は[Production](../terraform/production/README.md)を参照。Workflowはproduction-deployment.yml。Environmentの実設定は初回構築時に行う。
+
+## GitHub Actionsからの実行
+
+CD / Production Deployment をmainから手動実行する。production Environmentを作成し、許可ブランチをmainに限定し、利用可能な承認ルールを設定する。VariablesにAWS_REGION、AWS_ROLE_ARN、EC2_INSTANCE_ID、DOMAIN_NAMEを設定する。workflow_dispatchの実行は明示的な本番操作の承認後に限る。
+
+deployではWeb/API/DB/Caddyのsha256:付きDigestを入力する。rollback/recoverはDigest不要。リリースIDはmainのcommit SHA・run ID・attemptから生成する。実行履歴に入力とSSM command IDを残す。AWSアクセスキーやDBパスワードをGitHubに保存しない。
+
+レビュー済みスクリプトと設定を圧縮し、SSM Run Commandのパラメータで転送する。payloadは20,000 bytes以下に制限する。DBパスワードはEC2上でリリースごとに生成するため、SSMのコマンド履歴に秘密を含めない。GHCRが非公開の場合は初回構築時にrootのDockerへ読み取り専用の認証を別途安全に設定する。WorkflowではGHCRの秘密を転送しない。公開範囲・実際の認証方式は検証フェーズで確認する。
+
+SSM commandの成功を待ち、失敗・タイムアウトはWorkflow失敗とする。Workflowのキャンセルや通信断でEC2のコマンドが停止する保証はないため、再実行前にcommand IDで状態を確認する。SSM出力は秘密の混入を避けるためActionsログへ転載しない。EC2上のflockとGitHub concurrencyで並行実行を防ぐ。外部Smoke/E2Eは別途行う。
 
 ## 構成
 

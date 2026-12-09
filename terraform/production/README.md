@@ -34,7 +34,7 @@ RoleにはAWS-RunShellScriptと本番EC2 ARNに対するssm:SendCommand、結果
 
 GitHub OIDC ProviderはAWSアカウント内で共有される。初回plan前に同じURLのProviderが既に存在しないか確認する。存在する場合は重複作成や無断importを行わず、既存Providerの利用方法を決定する。ProviderのthumbprintはAWS IAMの管理に委ねる。
 
-初回apply後、deployment_role_arn、instance_id、domain_nameとリージョンをGitHub production EnvironmentのVariablesへ登録する。EC2交換後はinstance_idも更新する。AWSの長期アクセスキーは登録しない。CD Workflow、GHCR認証、アプリケーションSecretsの配布は後続工程で定義する。
+初回apply後、deployment_role_arn、instance_id、domain_nameとリージョンをGitHub production EnvironmentのVariablesへ登録する。EC2交換後はinstance_idも更新する。AWSの長期アクセスキーは登録しない。CD WorkflowとDBパスワードのホスト生成は実装済み。GHCR認証・Environmentの実設定は初回構築時に確認する。
 
 ## 静的検証（AWS認証不要）
 
