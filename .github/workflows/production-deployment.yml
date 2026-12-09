@@ -1,0 +1,75 @@
+name: CD / Production Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Production operation
+        type: choice
+        options: [deploy, rollback, recover]
+        default: deploy
+        required: true
+      web_digest:
+        description: "Web sha256 digest (deploy only)"
+        type: string
+      api_digest:
+        description: "API sha256 digest (deploy only)"
+        type: string
+      db_digest:
+        description: "DB sha256 digest (deploy only)"
+        type: string
+      caddy_digest:
+        description: "Caddy sha256 digest (deploy only)"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      OPERATION: ${{ inputs.operation }}
+      WEB_DIGEST: ${{ inputs.web_digest }}
+      API_DIGEST: ${{ inputs.api_digest }}
+      DB_DIGEST: ${{ inputs.db_digest }}
+      CADDY_DIGEST: ${{ inputs.caddy_digest }}
+      RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+      DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare release request
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 deployment/build-ssm-request.py > "$RUNNER_TEMP/ssm-request.json"
+      - name: Authenticate to AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-duration-seconds: 3600
+      - name: Send production command
+        id: command
+        run: |
+          set -euo pipefail
+          command_id=$(aws ssm send-command --cli-input-json "file://$RUNNER_TEMP/ssm-request.json" --query 'Command.CommandId' --output text)
+          echo "command_id=$command_id" >> "$GITHUB_OUTPUT"
+          printf 'Operation: %s\nRelease: %s\nSSM command: %s\n' "$OPERATION" "$RELEASE_ID" "$command_id" >> "$GITHUB_STEP_SUMMARY"
+      - name: Wait for command result
+        env:
+          COMMAND_ID: ${{ steps.command.outputs.command_id }}
+        run: bash deployment/wait-ssm.sh "$COMMAND_ID" "$EC2_INSTANCE_ID"
