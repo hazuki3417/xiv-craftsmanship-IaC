@@ -59,3 +59,20 @@ variable "root_volume_size" {
     error_message = "root_volume_size must be a whole number between 20 and 16384 GiB."
   }
 }
+
+variable "route53_zone_id" {
+  description = "Existing public Route 53 hosted zone ID."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.route53_zone_id) != ""
+    error_message = "route53_zone_id must not be empty."
+  }
+}
+
+variable "domain_name" {
+  description = "Public application hostname."
+  type        = string
+  default     = "xiv-craftsmanship.com"
+}

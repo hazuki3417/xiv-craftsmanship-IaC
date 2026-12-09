@@ -19,11 +19,16 @@ output "instance_id" {
 }
 
 output "instance_public_ip" {
-  description = "Current public IPv4 address; not stable until Elastic IP is configured."
-  value       = aws_instance.app.public_ip
+  description = "Stable application public IPv4 address."
+  value       = aws_eip.app.public_ip
 }
 
 output "instance_ami_id" {
   description = "AMI ID used for the application host."
   value       = aws_instance.app.ami
+}
+
+output "domain_name" {
+  description = "Public application hostname."
+  value       = var.domain_name
 }
