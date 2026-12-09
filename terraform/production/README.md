@@ -1,12 +1,22 @@
 # Production
 
-本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。EC2・IAM・DNSは後続工程。
+本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。単一EC2、EBS、SSM接続用IAMを定義する。固定IP・DNS・CD用OIDCは後続工程。
 
 ## ネットワーク
 
 専用VPC（10.42.0.0/16）、Public Subnet（10.42.1.0/24、ap-northeast-1a）、Internet Gateway、専用Route Tableを定義する。CIDR・AZ・リージョンは変数で変更可能。リージョンを変更する際はAZも合わせて変更する。既存ネットワークとのCIDR重複や対象AZの利用可否はapply前に確認する。
 
 EC2用Security GroupはIPv4のTCP 80/443のみ受信を許可する。SSH・Web内部ポート・API・DBの受信ルールは定義しない。外向き通信はSSM、GHCR、OS更新等のため許可する。Public Subnetの自動Public IP割当は無効とし、EC2側で明示的に公開IPを確保する。NAT Gateway、IPv6、Private Subnetは定義しない。
+
+## コンピューティング
+
+Ubuntu 24.04 LTS amd64、t3.medium（2 vCPU / 4 GiB）、暗号化gp3 30 GiBを暫定採用。初回apply前に対象AZでの提供状況、DB初期化時のメモリ・ディスク使用量、費用を確認する。AMIはCanonicalの公開SSMパラメータで解決するが、計画外のEC2再作成を避けるため初回plan前に確認済みAMI IDをami_idで固定する運用を推奨する。AMI・user_data変更はEC2再作成を伴い得る。
+
+初期化はcloud-initでSSM Agent、Docker Engine、Compose v2を導入する。Dockerのlocalログドライバでログの肥大化を抑制し、Docker/containerdをsystemdで自動起動する。アプリケーションの自動復旧は後続のCompose restart policyとリリース手順で実装する。GHCR認証情報やアプリケーションSecretsをuser_data/Stateに含めない。
+
+SSH鍵を割り当てず、SSM用のAmazonSSMManagedInstanceCoreのみをEC2 Roleへ付与する。IMDSv2必須、hop limit 1。EBSはインスタンス終了時に削除されるため、ホストの再作成前にリリース・証明書・必要な認証情報の復旧方法を確認する。公開IPv4は暫定的な自動割当で、固定IPは後続工程で定義する。
+
+初回apply後にSSM経由で cloud-init status --wait、systemctl is-active docker、docker compose version を確認する。静的CIだけではOS初期化の成功を保証しない。
 
 ## 静的検証（AWS認証不要）
 
