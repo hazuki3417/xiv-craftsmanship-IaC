@@ -1,0 +1,53 @@
+name: CI / Deployment Validation
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "deployment/**"
+      - ".github/workflows/deployment-validation.yml"
+      - ".github/workflows/production-deployment.yml"
+      - ".github/workflows/production-monitor.yml"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deployment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell syntax
+        run: |
+          bash -n validate-release.sh
+          bash -n deploy.sh
+          bash -n wait-ssm.sh
+          bash -n check-https.sh
+          bash -n maintenance.sh
+          sh -n db-ready.sh
+      - name: Validate Run Command request without AWS
+        run: python3 test-ssm-request.py
+      - name: Validate example Compose model
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          VALIDATE_EXAMPLE=1 bash validate-release.sh
+      - name: Reject placeholders in production validation
+        run: |
+          if bash validate-release.sh; then
+            echo "Placeholder release unexpectedly accepted"
+            exit 1
+          fi
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -e DOMAIN_NAME=xiv-craftsmanship.com \
+            -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -1,37 +1,35 @@
-# Welcome to the xiv-craftsmanship IaC project
+# xiv-craftsmanship IaC
 
-A repository for IaC development using AWS CDK and TypeScript.
+Terraformによる本番インフラの構築と、Docker Composeによるアプリケーションのデプロイを管理するリポジトリです。
 
-## Useful commands
-
-### Start execution environment
+## 開発環境
 
 ```sh
 devbox shell
+terraform version
+terraform -chdir=terraform/bootstrap init -backend=false -input=false
+terraform -chdir=terraform/bootstrap validate
+terraform -chdir=terraform/production init -backend=false -input=false
+terraform -chdir=terraform/production validate
+terraform fmt -check -recursive terraform
 ```
 
-### Show infrastructure differences
+PRではAWS認証なしでfmt・init（backend無効）・validateを実行する。plan/applyは自動実行しない。ProviderのlockfileとDevboxのlockfileは実環境で生成・レビューしてコミットする。
 
-```sh
-npm run cdk:{environment} diff
-```
+## ディレクトリ
 
-### Perform infrastructure deployment all
+- [terraform/bootstrap/](terraform/bootstrap/README.md): State管理用S3バケット
+- [terraform/production/](terraform/production/README.md): 本番AWSリソース（ネットワーク・EC2・SSM用IAM）
+- [deployment/](deployment/README.md): 本番Compose・Caddy・リリース設定・CD
+- [基本設計](docs/architecture/infrastructure.md)
+- [運用・障害復旧 Runbook](docs/operations/runbook.md)
 
-```sh
-npm run cdk:{environment} deploy
-```
+## ブランチ運用
 
-### Perform infrastructure deployment stack
+- `develop` は開発基準ブランチ。通常のPRはdevelopへ向ける。
+- `main` はリリース用。develop → main のPRで反映する。
+- 対象CIの成功と明示的な承認を確認してからマージする。
+- マージ済み作業ブランチは原則削除する。
+- インフラのapply、既存リソースの移行・削除、本番デプロイには別途明示的な承認が必要。
 
-```sh
-npm run cdk:{environment} deploy {stack name}
-```
-
-## snippet
-
-### Service
-
-```sh
-npm run cdk:develop deploy XivCraftsmanshipStack
-```
+旧CDK実装はGit履歴から参照可能。コード削除はAWS上のリソース削除を意味しない。
