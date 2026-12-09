@@ -10,7 +10,7 @@ fi
 snap start --enable amazon-ssm-agent
 
 apt-get update -o Acquire::Retries=5
-apt-get install -y ca-certificates curl
+apt-get install -y ca-certificates curl python3 util-linux openssl
 install -m 0755 -d /etc/apt/keyrings
 curl --fail --silent --show-error --location --retry 5 \
   https://download.docker.com/linux/ubuntu/gpg \

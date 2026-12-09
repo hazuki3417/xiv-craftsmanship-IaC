@@ -25,6 +25,7 @@ jobs:
       - name: Shell syntax
         run: |
           bash -n validate-release.sh
+          bash -n deploy.sh
           sh -n db-ready.sh
       - name: Validate example Compose model
         run: |
