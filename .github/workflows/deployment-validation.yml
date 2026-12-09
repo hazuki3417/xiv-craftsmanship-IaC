@@ -1,13 +1,7 @@
 name: CI / Deployment Validation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "deployment/**"
-      - ".github/workflows/deployment-validation.yml"
-      - ".github/workflows/production-deployment.yml"
-      - ".github/workflows/production-monitor.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:

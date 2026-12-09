@@ -1,0 +1,75 @@
+name: Quality Gate
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      terraform: ${{ steps.detect.outputs.terraform }}
+      deployment: ${{ steps.detect.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect required checks
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, subprocess
+          event = os.environ["EVENT"]
+          paths = [] if event != "pull_request" else subprocess.check_output(
+              ["git", "diff", "--name-only", "--no-renames", "-z", os.environ["BASE"] + "..." + os.environ["HEAD"], "--"]
+          ).decode("utf-8", "surrogateescape").split("\0")
+          all_checks = event != "pull_request" or any(p in (".github/workflows/quality-gate.yml",) for p in paths)
+          checks = {
+              "terraform": any(p.startswith("terraform/") or p in ("devbox.json", ".github/workflows/terraform-validation.yml") for p in paths),
+              "deployment": any(p.startswith("deployment/") or p in (".github/workflows/deployment-validation.yml", ".github/workflows/production-deployment.yml", ".github/workflows/production-monitor.yml") for p in paths),
+          }
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for name, needed in checks.items():
+                  print(f"{name}={str(all_checks or needed).lower()}", file=out)
+          PY
+  terraform:
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    uses: ./.github/workflows/terraform-validation.yml
+  deployment:
+    needs: changes
+    if: needs.changes.outputs.deployment == 'true'
+    uses: ./.github/workflows/deployment-validation.yml
+  gate:
+    name: Quality Gate
+    if: always()
+    needs: [changes, terraform, deployment]
+    runs-on: ubuntu-latest
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: Verify expected results
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          changes = needs["changes"]
+          ok = changes["result"] == "success"
+          for name in ("terraform", "deployment"):
+              required = changes["outputs"].get(name)
+              result = needs[name]["result"]
+              valid = (required == "true" and result == "success") or (required == "false" and result == "skipped")
+              print(f"{name}: required={required}, result={result}")
+              ok = ok and valid
+          sys.exit(0 if ok else 1)
+          PY
