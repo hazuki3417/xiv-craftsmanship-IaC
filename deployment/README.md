@@ -1,6 +1,6 @@
 # Deployment
 
-本番用ComposeとCaddy設定。AWSの構築はTerraform、アプリケーションの起動・更新はComposeで行う。デプロイ/ロールバック自動化は後続工程。
+本番用ComposeとCaddy設定。AWSの構築はTerraform、アプリケーションの起動・更新はComposeで行う。EC2上のdeploy.shでデプロイ・ロールバックを管理する。GitHub Actionsからの配布は後続工程。
 
 ## CD認証
 
@@ -16,9 +16,25 @@ Caddyのみ80/443を公開し、Caddy→Web→API→DBを個別ネットワー�
 
 ## DBライフサイクル
 
-DBデータは実行中とホスト再起動時だけ保持する匿名ボリューム。通常の停止・再起動ではseedを再投入しない。リリース変更・ロールバック時にはDBを新規初期化するため、全サービスを停止・削除してから再作成する。docker compose down -v はCaddyの証明書も削除するため使用しない。後続デプロイスクリプトではDB匿名ボリュームだけを明示的に削除する。既存DBを再利用する単純な docker compose up はリリース切り替え手順として使用しない。
+DBデータは実行中とホスト再起動時だけ保持する匿名ボリューム。通常の停止・再起動ではseedを再投入しない。リリース変更・ロールバック時にはDBを新規初期化するため、全サービスを停止・削除してから再作成する。docker compose down -v はCaddyの証明書も削除するため使用しない。deploy.shではDB匿名ボリュームだけを明示的に削除する。既存DBを再利用する単純な docker compose up はリリース切り替え手順として使用しない。
 
 DBイメージのinit.sh成功後にzz-ready.shが完了マーカーを作る。healthcheckはマーカーとTCP readinessの両方を確認する。seed失敗後にPostgreSQLが再起動してもマーカーがなければhealthyにしない。失敗したDBは匿名ボリュームごと再作成する。
+
+## デプロイ・ロールバック
+
+承認済みのリリースbundle（compose.yaml、Caddyfile、db-ready.sh、validate-release.sh、.env）をEC2へ配置する。deploy.shはrootとして実行する。GHCRが非公開の場合は事前にrootのDocker認証を済ませる。認証情報はbundleに入れない。
+
+```sh
+sudo bash deploy.sh deploy RELEASE_ID /path/to/bundle
+sudo bash deploy.sh rollback
+sudo bash deploy.sh recover
+```
+
+リリースIDは一意とする。/opt/xiv-craftsmanship/releases配下に設定のスナップショットを保存し、stateに現在・直前のIDを記録する。パスワードを含むためroot以外に公開しない。flockで並行実行を禁止する。
+
+新イメージをpullしてから停止し、DBの匿名ボリュームを削除し、名前付きCaddyボリュームを保持したまま起動する。Composeの全サービスhealthy待機（最大900秒）と、ローカルのCaddyに対する公開ホスト名でのTLS検証付きHTTPリクエストを行う。DNSが設定済みであり、ACME証明書が取得可能である必要がある。外部ネットワークからのSmoke/E2Eは別途実施する。
+
+失敗時は最後に成功したリリースへ復旧し、初回失敗時は停止・削除する。復旧できてもデプロイは失敗終了する。強制終了などでpendingが残った場合は次回deploy/rollbackを拒否する。原因を調査し、recoverを実行して最後の確定リリースへ戻す。復旧に失敗した場合はpendingを保持する。旧イメージは自動削除しない。スナップショット・イメージの保持期間とディスク管理は運用工程で決める。EC2再作成ではローカルstateと証明書が失われるため、承認済みbundleから再デプロイする。
 
 ## 検証
 
