@@ -1,6 +1,6 @@
 # Production
 
-本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。単一EC2、EBS、SSM接続用IAMを定義する。Elastic IPと既存Hosted Zone向けDNSレコードを定義する。CD用OIDCは後続工程。
+本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。単一EC2、EBS、SSM接続用IAMを定義する。Elastic IPと既存Hosted Zone向けDNSレコードを定義する。CD用GitHub OIDCとデプロイ専用IAM Roleを定義する。
 
 ## ネットワーク
 
@@ -25,6 +25,16 @@ SSH鍵を割り当てず、SSM用のAmazonSSMManagedInstanceCoreのみをEC2 Rol
 初回plan前にHosted Zone・ドメインの委任・同名レコードの有無を確認する。競合があれば別途解消する。停止済みの旧リソースによる不要な課金も確認する。planをレビューし、明示的な承認後にapplyする。デプロイ後はDNS・HTTPS・外部Smoke Testを確認する。
 
 Elastic IP・公開IPv4の料金と割当上限は初回構築前に確認する。
+
+## CD用認証・権限
+
+GitHub ActionsはGitHub OIDCで短期認証情報を取得し、デプロイ専用Roleを引き受ける。信頼ポリシーはaud=sts.amazonaws.com、sub=repo:hazuki3417/xiv-craftsmanship-IaC:environment:productionの完全一致。Environment利用時のsubにはブランチが含まれないため、GitHub側のproduction Environmentでmainのみを許可することが必須。Environmentの作成・保護設定は初回デプロイ前に行い、利用可能な承認ルールも設定する。PR・developからの本番実行を許可しない。OIDCのカスタムsubject設定を使用する場合は信頼条件との一致を確認する。
+
+RoleにはAWS-RunShellScriptと本番EC2 ARNに対するssm:SendCommand、結果確認のssm:GetCommandInvocationのみを付与する。GetCommandInvocationはリソース単位の制限に対応しないためResourceは*。他EC2へのSendCommand、Terraform State、IAM管理、EC2作成削除、Secrets取得の権限は付与しない。Run Commandはホスト上でroot権限相当の任意コマンドを実行できるため、production Environmentへのアクセスとmainの変更を厳格に管理する。
+
+GitHub OIDC ProviderはAWSアカウント内で共有される。初回plan前に同じURLのProviderが既に存在しないか確認する。存在する場合は重複作成や無断importを行わず、既存Providerの利用方法を決定する。ProviderのthumbprintはAWS IAMの管理に委ねる。
+
+初回apply後、deployment_role_arn、instance_id、domain_nameとリージョンをGitHub production EnvironmentのVariablesへ登録する。EC2交換後はinstance_idも更新する。AWSの長期アクセスキーは登録しない。CD Workflow、GHCR認証、アプリケーションSecretsの配布は後続工程で定義する。
 
 ## 静的検証（AWS認証不要）
 
