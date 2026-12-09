@@ -20,8 +20,9 @@ PRではAWS認証なしでfmt・init（backend無効）・validateを実行す�
 
 - [terraform/bootstrap/](terraform/bootstrap/README.md): State管理用S3バケット
 - [terraform/production/](terraform/production/README.md): 本番AWSリソース（ネットワーク・EC2・SSM用IAM）
-- [deployment/](deployment/README.md): 本番Compose・Caddy・リリース設定（デプロイ自動化は後続工程）
+- [deployment/](deployment/README.md): 本番Compose・Caddy・リリース設定・CD
 - [基本設計](docs/architecture/infrastructure.md)
+- [運用・障害復旧 Runbook](docs/operations/runbook.md)
 
 ## ブランチ運用
 
