@@ -48,7 +48,7 @@ sudo bash deploy.sh recover
 
 ## 運用
 
-外形監視、障害調査、復旧、ディスク整理の手順は[Runbook](../docs/operations/runbook.md)を参照。外形監視は初回デプロイ成功後に有効化する。
+オンデマンドの状態確認、障害調査、復旧、ディスク整理の手順は[Runbook](../docs/operations/runbook.md)を参照。定期外形監視は行わず、必要時に手動Health Checkを実行する。
 
 ## 検証
 

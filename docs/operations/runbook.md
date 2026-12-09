@@ -1,11 +1,13 @@
 # 本番運用・障害復旧 Runbook
 
-## 監視
+## オンデマンドの状態確認
 
-- GitHub Actionsの Ops / Production HTTPS Monitor は30分間隔（UTC毎時17・47分）のHTTPS GET / を行う。公開DNS、TLS証明書、HTTP 200を確認する。失敗時はWorkflow失敗とし、Actions通知設定で通知を受け取る。スケジュールはdefault branch上で実行され、遅延・停止の可能性がある。SLAや常時監視を保証しない。
-- 初回デプロイ・外部Smoke成功後に、リポジトリVariablesのPRODUCTION_MONITOR_DOMAINを本番ドメイン、PRODUCTION_MONITOR_ENABLEDをtrueに設定する。EnvironmentやAWS認証は不要。初期値は無効。default branchへのWorkflow反映とGitHub通知受信を確認する。
+個人開発の参照用サービスとして、可用性はベストエフォートとし、SLA・SLO・厳密なRTOを設定しない。永続的な業務データがないためRPOは対象外。定期的な外形監視や障害通知の仕組みは導入せず、必要時の状態確認と再構築可能性を重視する。
+
+- GitHub Actionsの Ops / Production Health Check を必要時に手動実行する。公開DNS、TLS証明書、HTTPS GET / のHTTP 200を確認する。失敗時はWorkflow失敗として実行結果を確認する。定期実行・有効化フラグはない。
+- リポジトリVariablesのPRODUCTION_MONITOR_DOMAINに本番ドメインを設定する。EnvironmentやAWS認証は不要。手動実行にはdefault branchへのWorkflow反映が必要。初回デプロイ後に動作を確認する。ブラウザまたは `bash deployment/check-https.sh xiv-craftsmanship.com` でも確認できる。
 - EC2コンソールの標準メトリクス（CPUUtilization、NetworkIn/Out、StatusCheckFailed、CPUCreditBalance等）を確認する。標準メトリクスだけではOSメモリ・ファイルシステム空き容量は確認できない。CloudWatch Agent・追加アラーム・SNSは当面導入しない。
-- Docker healthcheckはコンテナの状態を示す。unhealthyだけでは自動再起動しない。外形監視も全API・DBの正常性を保証しない。
+- Docker healthcheckはコンテナの状態を示す。unhealthyだけでは自動再起動しない。外形確認も全API・DBの正常性を保証しない。Docker healthcheckとrestart policyは起動制御・デプロイ判定・プロセス復旧のため維持する。
 
 ## 障害調査
 
@@ -23,7 +25,7 @@ docker ps -a --filter label=com.docker.compose.project=xiv-craftsmanship --filte
 docker logs --tail 100 CONTAINER_ID
 ```
 
-1. Actionsの外形監視・CD履歴、SSM command IDと実行結果を確認する。CDのキャンセル後もSSMが実行中の可能性がある。
+1. Actionsの手動Health Check・CD履歴、SSM command IDと実行結果を確認する。CDのキャンセル後もSSMが実行中の可能性がある。
 2. EC2のステータスチェック、SSM接続、Docker、空き容量を確認する。
 3. Caddy → Web → API → DBの順にコンテナ状態とログを確認する。DB初期化失敗時はデータを修復せずseedから再構築する。
 4. DNSがElastic IPを指しているか、Security Groupの80/443、Caddyの証明書取得状況を確認する。
@@ -44,7 +46,7 @@ EC2再構築時はTerraform stateのバックアップとplanレビューを行�
 
 ## ディスクとリリース履歴
 
-当面は自動削除しない。デプロイ前後および定期的にdf、docker system dfを確認する。空き容量20%未満を暫定的な調査目安とする。現行・直前リリースとその4イメージを保護し、それ以外の履歴は不要と判断したもののみ削除する。古い履歴のGitHub Actions記録が消える前に成功したDigestとIaC commitを秘密なしで保存する。
+当面は自動削除しない。デプロイ前後や必要時にdf、docker system dfを確認する。空き容量20%未満を暫定的な調査目安とする。現行・直前リリースとその4イメージを保護し、それ以外の履歴は不要と判断したもののみ削除する。古い履歴のGitHub Actions記録が消える前に成功したDigestとIaC commitを秘密なしで保存する。
 
 承認済みmainのmaintenance.shをSSM経由で配置しrootで実行する。
 
@@ -68,7 +70,7 @@ deploy.lockを共有し、pending中の操作、現行・直前リリースの�
 - [ ] GHCR可視性、amd64対応、4イメージのDigest取得
 - [ ] 初回deploy、seed投入時間、内部health、TLS・外部Smoke・ブラウザE2E
 - [ ] 更新、失敗時自動復旧、rollback、recover、ホスト再起動
-- [ ] 外形監視の有効化、成功・失敗通知確認
+- [ ] 手動Health Checkの成功・失敗判定確認
 - [ ] CPU・メモリ・ディスク・費用の実測、容量・タイムアウト調整
 - [ ] ホスト交換・再デプロイ手順の確認（実際の交換は別途承認）
 
