@@ -1,0 +1,16 @@
+.devbox/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+!*.example.tfvars.json
+crash.log
+crash.*.log
+.terraformrc
+terraform.rc
+.env
+.env.*
+!.env.example
