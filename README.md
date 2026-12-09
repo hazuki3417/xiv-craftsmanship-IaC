@@ -7,17 +7,19 @@ Terraformによる本番インフラの構築と、Docker Composeによるアプ
 ```sh
 devbox shell
 terraform version
-terraform -chdir=terraform/production init -backend=false
-terraform -chdir=terraform/production fmt -check
+terraform -chdir=terraform/bootstrap init -backend=false -input=false
+terraform -chdir=terraform/bootstrap validate
+terraform -chdir=terraform/production init -backend=false -input=false
 terraform -chdir=terraform/production validate
+terraform fmt -check -recursive terraform
 ```
 
-現段階ではTerraformのバージョン制約のみを定義しています。AWSリソース、Provider、リモートState、CI/CDは後続PRで整備します。Devboxのlockfileは実環境で依存解決した後にコミットしてください。
+PRではAWS認証なしでfmt・init（backend無効）・validateを実行する。plan/applyは自動実行しない。ProviderのlockfileとDevboxのlockfileは実環境で生成・レビューしてコミットする。
 
 ## ディレクトリ
 
-- `terraform/bootstrap/`: リモートState管理基盤（後続工程）
-- `terraform/production/`: 本番AWSリソース
+- [terraform/bootstrap/](terraform/bootstrap/README.md): State管理用S3バケット
+- [terraform/production/](terraform/production/README.md): 本番AWSリソース（現時点ではProvider・backendのみ）
 - `deployment/`: Compose・リリース定義・デプロイスクリプト（後続工程）
 - [基本設計](docs/architecture/infrastructure.md)
 
