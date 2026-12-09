@@ -2,6 +2,10 @@
 
 本番用ComposeとCaddy設定。AWSの構築はTerraform、アプリケーションの起動・更新はComposeで行う。デプロイ/ロールバック自動化は後続工程。
 
+## CD認証
+
+Terraformで定義するデプロイ専用RoleをGitHub OIDCで引き受け、SSM Run Commandで本番EC2を操作する。GitHub production Environmentのmain限定設定が必須。詳細は[Production](../terraform/production/README.md)を参照。Workflow実装・Environment設定・Secrets配布は後続工程。
+
 ## 構成
 
 Caddyのみ80/443を公開し、Caddy→Web→API→DBを個別ネットワークで接続する。DBネットワークはinternal。Caddyの/dataと/configは名前付きボリュームに保存し、通常の更新で証明書を破棄しない。Caddyのhealthcheckはコンテナ内loopbackのHTTP応答のみ確認するため、HTTPS・Webの外部Smoke Testは別途必要。

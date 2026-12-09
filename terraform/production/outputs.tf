@@ -32,3 +32,8 @@ output "domain_name" {
   description = "Public application hostname."
   value       = var.domain_name
 }
+
+output "deployment_role_arn" {
+  description = "GitHub Actions production deployment role ARN."
+  value       = aws_iam_role.deployment.arn
+}

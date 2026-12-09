@@ -7,7 +7,7 @@
 - GHCRへ公開するイメージを成果物とし、本番のWeb・API・DBはDigestで固定する。ECR公開は廃止する。
 - CaddyでHTTPSを終端し、Webのみ公開する。API・DBのポートは外部公開しない。
 - Terraformはインフラのライフサイクル、Composeはアプリケーションのライフサイクルを管理する。
-- GitHub ActionsからOIDCでAWSに認証し、SSM経由でデプロイする。SSHの外部公開は行わない。
+- GitHub ActionsからOIDCでAWSに認証し、SSM経由でデプロイする。SSHの外部公開は行わない。IaCリポジトリのproduction Environmentとmainに限定し、デプロイ専用Roleは本番EC2へのRun Commandに限定する。Terraform実行権限とは分離する。
 - DBは参照用データセットを含むPostgreSQLイメージとして配布する。永続的な業務データを持たず、更新時はseedから再構築する。DB専用永続ボリューム・RDS・マイグレーションを前提としない。PostgreSQLの実行時データ領域は書き込み可能とし、初期化時に旧データを誤って再利用しない。
 - 既存アプリケーションテストの期待値はインフラ移行の都合で変更しない。
 
