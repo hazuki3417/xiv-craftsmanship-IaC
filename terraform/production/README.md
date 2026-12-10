@@ -1,6 +1,6 @@
 # Production
 
-本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。単一EC2、EBS、SSM接続用IAMを定義する。Elastic IPと既存Hosted Zone向けDNSレコードを定義する。CD用GitHub OIDCとデプロイ専用IAM Roleを定義する。
+本番インフラ専用root module。Provider、S3 backend、単一AZのIPv4ネットワークを定義する。単一EC2、EBS、SSM接続用IAMを定義する。Elastic IPと既存Hosted Zone向けDNSレコードを定義する。既存GitHub OIDC Providerを参照し、デプロイ専用IAM Roleを定義する。
 
 ## ネットワーク
 
@@ -32,9 +32,11 @@ GitHub ActionsはGitHub OIDCで短期認証情報を取得し、デプロイ専�
 
 RoleにはAWS-RunShellScriptと本番EC2 ARNに対するssm:SendCommand、結果確認のssm:GetCommandInvocationのみを付与する。GetCommandInvocationはリソース単位の制限に対応しないためResourceは*。他EC2へのSendCommand、Terraform State、IAM管理、EC2作成削除、Secrets取得の権限は付与しない。Run Commandはホスト上でroot権限相当の任意コマンドを実行できるため、production Environmentへのアクセスとmainの変更を厳格に管理する。
 
-GitHub OIDC ProviderはAWSアカウント内で共有される。初回plan前に同じURLのProviderが既に存在しないか確認する。存在する場合は重複作成や無断importを行わず、既存Providerの利用方法を決定する。ProviderのthumbprintはAWS IAMの管理に委ねる。
+GitHub OIDC ProviderはAWSアカウント共通の前提リソースとし、Data Sourceで参照する。URLは https://token.actions.githubusercontent.com、Client IDには sts.amazonaws.com が必要。存在しない場合はアカウント管理者が別途作成し、確認後にplanする。このroot moduleではProviderを作成・変更・削除・importしない。既存Providerを利用する他プロジェクトに影響を与えない。過去にこのroot moduleでProviderを管理していたStateがある場合は、そのままapplyせず、Stateバックアップと管理移管の承認を先に行う。今回の初回構築には既存Production Stateがないことを確認する。
 
 初回apply後、deployment_role_arn、instance_id、domain_nameとリージョンをGitHub production EnvironmentのVariablesへ登録する。EC2交換後はinstance_idも更新する。AWSの長期アクセスキーは登録しない。CD WorkflowとDBパスワードのホスト生成は実装済み。GHCR認証・Environmentの実設定は初回構築時に確認する。
+
+Terraform実行者の認証・権限準備は [AWSアクセス手順](../../docs/operations/aws-access.md) を参照する。
 
 ## 静的検証（AWS認証不要）
 
