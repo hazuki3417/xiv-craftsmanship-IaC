@@ -7,6 +7,7 @@ Terraformによる本番インフラの構築と、Docker Composeによるアプ
 ```sh
 devbox shell
 terraform version
+aws --version
 terraform -chdir=terraform/bootstrap init -backend=false -input=false
 terraform -chdir=terraform/bootstrap validate
 terraform -chdir=terraform/production init -backend=false -input=false
@@ -22,6 +23,7 @@ PRではAWS認証なしでfmt・init（backend無効）・validateを実行す�
 - [terraform/production/](terraform/production/README.md): 本番AWSリソース（ネットワーク・EC2・SSM用IAM）
 - [deployment/](deployment/README.md): 本番Compose・Caddy・リリース設定・CD
 - [基本設計](docs/architecture/infrastructure.md)
+- [AWSアクセス・Terraform実行権限](docs/operations/aws-access.md)
 - [運用・障害復旧 Runbook](docs/operations/runbook.md)
 
 ## ブランチ運用

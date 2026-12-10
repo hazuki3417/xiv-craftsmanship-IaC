@@ -23,6 +23,6 @@ BootstrapのローカルStateは機密情報として暗号化された安全な
 
 ## 権限
 
-Bootstrap実行者はバケット作成・設定変更権限を持つ必要がある。Productionの実行者には対象バケットのListBucket、StateオブジェクトのGetObject/PutObject、対応する.tflockのGetObject/PutObject/DeleteObjectを必要なkeyに限定して付与する。通常のProduction権限にStateバケット管理権限は含めない。具体的なIAM定義とOIDCは後続PRで扱う。
+Bootstrap実行者はバケット作成・設定変更権限を持つ必要がある。Productionの実行者には対象バケットのListBucket、StateオブジェクトのGetObject/PutObject、対応する.tflockのGetObject/PutObject/DeleteObjectを必要なkeyに限定して付与する。通常のProduction権限にStateバケット管理権限は含めない。認証と権限の準備は [AWSアクセス手順](../../docs/operations/aws-access.md) を参照する。
 
 State Lockの強制解除は他の実行がないことを確認したうえでのみ実施する。
