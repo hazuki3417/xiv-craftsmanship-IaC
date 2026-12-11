@@ -2,6 +2,6 @@
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.12.0/.schema/devbox.schema.json",
   "packages": [
     "terraform@1.10.5",
-    "awscli2@latest"
+    "awscli2@2.36.31"
   ]
 }
