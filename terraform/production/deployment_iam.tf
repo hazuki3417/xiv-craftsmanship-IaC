@@ -1,8 +1,14 @@
 data "aws_partition" "current" {}
 
-resource "aws_iam_openid_connect_provider" "github" {
-  url            = "https://token.actions.githubusercontent.com"
-  client_id_list = ["sts.amazonaws.com"]
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+
+  lifecycle {
+    postcondition {
+      condition     = contains(self.client_id_list, "sts.amazonaws.com")
+      error_message = "The existing GitHub OIDC provider must allow sts.amazonaws.com."
+    }
+  }
 }
 
 data "aws_iam_policy_document" "deployment_assume_role" {
@@ -11,7 +17,7 @@ data "aws_iam_policy_document" "deployment_assume_role" {
 
     principals {
       type        = "Federated"
-      identifiers = [aws_iam_openid_connect_provider.github.arn]
+      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
     }
 
     condition {
