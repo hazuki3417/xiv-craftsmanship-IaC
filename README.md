@@ -26,6 +26,7 @@ PRではAWS認証なしでfmt・init（backend無効）・validateを実行す�
 - [AWSアクセス・Terraform実行権限](docs/operations/aws-access.md)
 - [運用・障害復旧 Runbook](docs/operations/runbook.md)
 - [リリース手順](docs/release.md)
+- [全リポジトリ共通のリリース・本番デプロイ手順書](docs/operations/release-deployment.md)
 
 ## ブランチ運用
 
