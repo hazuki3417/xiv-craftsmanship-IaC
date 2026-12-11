@@ -6,7 +6,7 @@ AWSアカウントへのアクセスにはIAM Identity CenterのOrganization ins
 
 グループは `xiv-craftsmanship-developers`、参照用Permission Setは `XIVCraftsmanshipDiscovery`（セッション1時間）とする。対象AWSアカウントにグループとPermission Setを割り当てる。BootstrapとProductionの構築用Permission Setは別途承認を得て割り当て、不要になったら解除する。Terraform実行者自身のPermission SetやSSO Roleはこのプロジェクトで管理しない。
 
-DevboxでAWS CLI v2とTerraformを使用する。AWS CLIの具体的な固定バージョンとDevbox lockfileはローカルで解決・レビューしてコミットするまで未確定。
+DevboxでAWS CLI v2（2.36.31）とTerraform（1.10.5）を使用する。devbox.jsonとdevbox.lockでバージョンおよびnixpkgs参照を固定する。WSL2（x86_64 Linux）、Devbox 0.18.4でバージョン・SSO認証・EC2参照操作を確認済み。他のOS/アーキテクチャは実行未検証であり、AWS CLIのlockfileにはx86_64-darwinのエントリがない。依存更新時はlockfileを再生成・レビューし、認証と参照操作を再検証する。
 
 ```sh
 devbox shell
