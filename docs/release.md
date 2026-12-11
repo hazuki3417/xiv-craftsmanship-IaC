@@ -29,7 +29,7 @@ git merge-base --is-ancestor origin/main origin/develop
 git rev-list --left-right --count origin/main...origin/develop
 ```
 
-最初のコマンドの終了コードが0で、最後の出力の左側（main固有コミット数）が0であることを確認する。次回リリースにはdevelop固有のコミットも必要。
+merge-base --is-ancestor の終了コードが0で、最後の出力の左側（main固有コミット数）が0であることを確認する。次回リリースにはdevelop固有のコミットも必要。
 
 ## 再実行
 
