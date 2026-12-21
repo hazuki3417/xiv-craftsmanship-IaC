@@ -1,12 +1,6 @@
 name: CI / Terraform Validation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "terraform/**"
-      - ".github/workflows/terraform-validation.yml"
-      - "devbox.json"
   workflow_call:
   workflow_dispatch:
 

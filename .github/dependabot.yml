@@ -34,7 +34,20 @@ updates:
       time: "09:30"
       timezone: Asia/Tokyo
     groups:
-      github-actions:
+      github-actions-compatible:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "dependabot/fetch-metadata"
+          - "aws-actions/configure-aws-credentials"
+        update-types:
+          - "patch"
+          - "minor"
+
+      # Keep the catch-all group last: major and excluded dependencies.
+      github-actions-review:
+        applies-to: version-updates
         patterns:
           - "*"
     open-pull-requests-limit: 5
