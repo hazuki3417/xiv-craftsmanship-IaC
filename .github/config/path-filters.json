@@ -1,0 +1,36 @@
+{
+  "all": [
+    "^\\.github/(config|workflows|actions)/",
+    "^\\.github/dependabot\\.yml$",
+    "^scripts/ci/"
+  ],
+  "terraform-validation": {
+    "include": [
+      "^terraform/",
+      "^devbox\\.(json|lock)$"
+    ],
+    "exclude": [
+      "\\.mdx?$"
+    ]
+  },
+  "deployment-validation": {
+    "include": [
+      "^deployment/"
+    ],
+    "exclude": [
+      "\\.mdx?$"
+    ]
+  },
+  "release-workflow-validation": {
+    "include": [
+      "^\\.github/scripts/"
+    ],
+    "exclude": []
+  },
+  "ignored": [
+    "^README\\.md$",
+    "^docs/.*\\.mdx?$",
+    "^(terraform|deployment)/.*\\.mdx?$",
+    "^\\.gitignore$"
+  ]
+}

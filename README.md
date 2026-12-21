@@ -25,6 +25,7 @@ PRではAWS認証なしでfmt・init（backend無効）・validateを実行す�
 - [基本設計](docs/architecture/infrastructure.md)
 - [AWSアクセス・Terraform実行権限](docs/operations/aws-access.md)
 - [運用・障害復旧 Runbook](docs/operations/runbook.md)
+- [Dependabotの条件付き自動マージ・CI設定](docs/dependabot-auto-merge.md)
 - [リリース手順](docs/release.md)
 - [全リポジトリ共通のリリース・本番デプロイ手順書](docs/operations/release-deployment.md)
 
@@ -32,7 +33,7 @@ PRではAWS認証なしでfmt・init（backend無効）・validateを実行す�
 
 - `develop` は開発基準ブランチ。通常のPRはdevelopへ向ける。
 - `main` はリリース用。develop → main のPRをmerge commitで反映する。リリース後はmainの履歴をdevelopへmerge commitで同期する（詳細はリリース手順）。
-- 対象CIの成功と明示的な承認を確認してからマージする。
+- 対象CIの成功と明示的な承認を確認してからマージする。ただし、[自動マージ条件](docs/dependabot-auto-merge.md)を満たすDependabot PRはdevelopに限り自動マージされる。
 - マージ済み作業ブランチは原則削除する。
 - インフラのapply、既存リソースの移行・削除、本番デプロイには別途明示的な承認が必要。
 
