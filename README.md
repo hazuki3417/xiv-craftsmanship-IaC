@@ -17,6 +17,14 @@ terraform fmt -check -recursive terraform
 
 PRではAWS認証なしでfmt・init（backend無効）・validateを実行する。plan/applyは自動実行しない。Devboxのlockfileは管理済み。Terraform Providerのlockfileは実環境で生成・レビューしてコミットする。
 
+## ワークフローの追加方針
+
+一時的な動作確認や検証のみを目的とする GitHub Actions ワークフローの新設を禁止する。検証後に削除する前提の場合や、作業ブランチ内だけで使用する場合も対象とする。ワークフローを削除しても Actions タブの一覧に登録情報が残る場合があるため、短期の検証のために不要なワークフローを登録しない。
+
+- 検証にはローカル実行、既存の CI・手動実行ワークフロー、作業ブランチ上のテストコードを利用する。
+- ワークフロー自体を変更する場合は、変更対象のワークフローの実行結果を確認する。
+- 継続的な CI/CD・運用に必要なワークフローを新設する場合は、目的と既存のワークフローで代替できない理由を提示し、事前に承認を得る。
+
 ## ディレクトリ
 
 - [terraform/bootstrap/](terraform/bootstrap/README.md): State管理用S3バケット
