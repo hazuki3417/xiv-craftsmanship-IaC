@@ -21,7 +21,7 @@ REPOS = {
 
 def build():
     operation = os.environ["OPERATION"]
-    if operation not in {"deploy", "rollback", "recover"}:
+    if operation not in {"deploy", "rollback", "recover", "suspend", "resume"}:
         raise ValueError("Invalid operation")
     instance = os.environ["EC2_INSTANCE_ID"]
     if not re.fullmatch(r"i-(?:[0-9a-f]{8}|[0-9a-f]{17})", instance):
