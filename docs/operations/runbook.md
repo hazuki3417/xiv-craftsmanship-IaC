@@ -9,6 +9,27 @@
 - EC2コンソールの標準メトリクス（CPUUtilization、NetworkIn/Out、StatusCheckFailed、CPUCreditBalance等）を確認する。標準メトリクスだけではOSメモリ・ファイルシステム空き容量は確認できない。CloudWatch Agent・追加アラーム・SNSは当面導入しない。
 - Docker healthcheckはコンテナの状態を示す。unhealthyだけでは自動再起動しない。外形確認も全API・DBの正常性を保証しない。Docker healthcheckとrestart policyは起動制御・デプロイ判定・プロセス復旧のため維持する。
 
+## 公開停止と再開
+
+本番公開の停止・再開は両操作がmainに反映された後、[CD / Production Deployment](https://github.com/hazuki3417/xiv-craftsmanship-IaC/actions/workflows/production-deployment.yml) から実行する。対象はCaddyのみであり、EC2・DB・DNS・証明書・リリース履歴は削除されない。EC2等の利用料金は継続する。GitHub・GHCR上のデータ配布を止める操作とは異なる。
+
+| operation | DIGEST欄 | 動作 |
+| --- | --- | --- |
+| suspend | 全欄空欄 | 停止状態を記録し、Caddyを停止する |
+| deploy | 4つすべて入力 | 停止中はDB・API・Webのみを起動し、公開を再開しない |
+| rollback / recover | 全欄空欄 | 停止中は復旧先のDB・API・Webのみを起動する |
+| resume | 全欄空欄 | 現在の確定リリースのCaddyを起動し、HTTPS 200を確認する |
+
+1. 実行中のCDおよびSSMコマンドがないことを確認する。pendingが残っている場合は事前に復旧する。
+2. Run workflowを開き、Branchにmain、operationにsuspendを選び、Digestを空欄のまま実行する。production Environmentの承認が表示されたら内容を確認して承認する。
+3. Workflowの成功とSSM command IDを確認・記録する。外部ネットワークからHTTPとHTTPSの両方が接続できないことを確認する。DNSや証明書のエラーだけを停止成功の根拠にしない。
+4. 停止中に修正版を反映する場合は、通常のdeployを最新mainから実行する。リリース変更時のDB再初期化は通常どおり行われる。内部3サービスのhealthy確認後もCaddyは起動されない。外部Health Checkの失敗は想定内であり、公開されていないことを確認する。
+5. 再開の承認後、最新mainでresumeを実行する。Workflowが成功したら、手動Health CheckとPC・モバイルの主要操作を確認する。
+
+停止状態はEC2上の `/opt/xiv-craftsmanship/suspended` の有無で記録される。停止の途中で失敗した場合もファイルが残るため、その存在だけでCaddyの停止を保証できない。再開時にCaddyの起動またはTLS・HTTP 200確認に失敗した場合はCaddyの停止を試み、停止状態を保持する。失敗・キャンセル・強制終了時はSSMの実行状態と実際のCaddyの状態を確認し、必要ならsuspendを再実行する。suspendとresumeは同じ操作を繰り返せる。pendingが残っている間は両操作を拒否する。
+
+停止中は旧コミットのCDをRe-runしたり、直接 `docker compose up` を実行したりしない。停止対応前のスクリプトはこのファイルを参照しない。EC2を再構築すると停止状態のファイルも失われる。停止継続が必要な場合は新EC2への初回デプロイ前に、承認済みSSM Run Commandで `/opt/xiv-craftsmanship/suspended` を作成する。作成されていることを確認してから最新mainのCDを実行する。
+
 ## 障害調査
 
 AWS管理者の承認済みSSM Run Commandで下記の読み取り中心のコマンドを実行する。SSHは開放しない。Docker/SSMログに秘密が含まれる可能性があるため外部共有・Actionsへの転載を避ける。.env、docker inspectのEnv、compose configの全出力は取得しない。
@@ -21,6 +42,7 @@ free -h
 docker system df
 docker ps -a --filter label=com.docker.compose.project=xiv-craftsmanship
 docker ps -a --filter label=com.docker.compose.project=xiv-craftsmanship --filter health=unhealthy
+if test -e /opt/xiv-craftsmanship/suspended; then echo 'Publication suspension recorded'; fi
 # 対象コンテナIDを確認してから
 docker logs --tail 100 CONTAINER_ID
 ```
@@ -35,7 +57,7 @@ docker logs --tail 100 CONTAINER_ID
 
 | 状況 | 対応 |
 | --- | --- |
-| デプロイ失敗・自動復旧成功 | 前リリースの外部Smoke確認、原因修正後に新規deploy |
+| デプロイ失敗・自動復旧成功 | 公開中は前リリースの外部Smoke確認、停止中はCaddy停止と内部サービスの状態確認。原因修正後に新規deploy |
 | pending残存 | 実行中のSSMがないことを確認し、CDのrecoverを承認後に実行 |
 | 現行リリース不具合 | CDのrollbackを承認後に実行 |
 | DB初期化失敗 | 正常なDigestで新規deployしseedから再生成 |
@@ -70,6 +92,7 @@ deploy.lockを共有し、pending中の操作、現行・直前リリースの�
 - [ ] GHCR可視性、amd64対応、4イメージのDigest取得
 - [ ] 初回deploy、seed投入時間、内部health、TLS・外部Smoke・ブラウザE2E
 - [ ] 更新、失敗時自動復旧、rollback、recover、ホスト再起動
+- [ ] suspend、停止中のdeploy/rollback/recover、HTTP・HTTPS接続不可、resume、再開後の外部Health Check
 - [ ] 手動Health Checkの成功・失敗判定確認
 - [ ] CPU・メモリ・ディスク・費用の実測、容量・タイムアウト調整
 - [ ] ホスト交換・再デプロイ手順の確認（実際の交換は別途承認）

@@ -193,7 +193,11 @@ sequenceDiagram
 
 DBはseedから再生成する。Caddyの証明書用名前付きボリュームは保持する。更新中は一時停止が生じ得る。失敗時は最後の成功リリースへの自動復旧を試みるが、復旧できてもCDは失敗として終了する。
 
+公開停止中のdeployではDB・API・Webのみが起動され、HTTPS確認は行われない。修正版のデプロイ後も公開は再開されない。再開は別途承認後にresumeを実行する。操作手順は[Runbookの公開停止と再開](runbook.md#公開停止と再開)を参照。
+
 ## 5. デプロイ後の確認
+
+公開停止中は外部HTTP・HTTPS接続不可と内部サービスの状態を確認する。以下の公開後の確認はresumeの成功後に実施する。
 
 - [ ] [Ops / Production Health Check](https://github.com/hazuki3417/xiv-craftsmanship-IaC/actions/workflows/production-monitor.yml) を手動実行し成功を確認（リポジトリVariable PRODUCTION_MONITOR_DOMAIN が必要）。公開DNS、TLS、HTTPS GET / のHTTP 200を確認する。
 - [ ] https://xiv-craftsmanship.com/ をPC・モバイルで開く。
@@ -237,8 +241,10 @@ flowchart TD
 | deploy | 承認済みの新しい組み合わせを起動する | 4つすべて入力 |
 | rollback | 現行リリースから直前のリリースに戻す（直前が存在し、pendingなし） | 全欄空欄 |
 | recover | 中断等でpendingが残り、実行中SSMがないことを確認して最後の確定リリースへ復旧する | 全欄空欄 |
+| suspend | 確定リリースのCaddyを停止して公開を中断する（pendingなし） | 全欄空欄 |
+| resume | 確定リリースのCaddyを起動して公開を再開する（pendingなし） | 全欄空欄 |
 
-いずれもCDのmainから明示的承認後に実行する。復旧後も外部確認が必要。初回など直前リリースがなければrollbackできない。復旧に失敗した場合は操作を繰り返さず調査する。
+いずれもCDの最新mainから明示的承認後に実行する。復旧後も公開状態に応じた外部確認が必要。公開停止中のrollback/recoverは公開を再開しない。初回など直前リリースがなければrollbackできない。復旧に失敗した場合は操作を繰り返さず調査する。
 
 SSMの確認: AWS Console → Systems Manager → Run Command → Command historyで対象command IDを検索。ActionsをキャンセルしてもEC2上の処理が停止する保証はない。適切なSSM参照権限のあるAWSプロファイルが利用できる場合は次でも確認できる（PROFILE、REGION、COMMAND_ID、INSTANCE_IDは実際の値に設定）。
 
