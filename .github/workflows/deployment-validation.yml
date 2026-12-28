@@ -28,6 +28,8 @@ jobs:
           sh -n db-ready.sh
       - name: Validate Run Command request without AWS
         run: python3 test-ssm-request.py
+      - name: Test publication and release operations without Docker or AWS
+        run: python3 test-publication.py
       - name: Validate example Compose model
         run: |
           cp .env.example .env
