@@ -7,6 +7,7 @@ PROJECT=xiv-craftsmanship
 WAIT_SECONDS=900
 STATE="$ROOT/state"
 PENDING="$ROOT/pending"
+SUSPENDED="$ROOT/suspended"
 
 die() { echo "$*" >&2; exit 1; }
 valid_id() { [[ "$1" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$ ]]; }
@@ -60,21 +61,105 @@ stop_release() {
   compose "$dir" down --remove-orphans || return 1
 }
 
-start_release() {
+wait_https() {
   local dir domain
-  dir=$(release_dir "$1")
-  compose "$dir" up -d --pull never --wait --wait-timeout "$WAIT_SECONDS" || return 1
+  dir=$1
   domain=$(compose "$dir" config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["caddy"]["environment"]["DOMAIN_NAME"])') || return 1
   # Exercise the real reverse proxy and TLS with normal certificate verification.
   # DNS must already point at this host for public ACME issuance.
+  local attempt status
   for ((attempt=1; attempt<=36; attempt++)); do
-    if curl --fail --silent --show-error --max-time 10 \
-      --resolve "$domain:443:127.0.0.1" "https://$domain/" >/dev/null; then
+    if status=$(curl --fail --silent --show-error --noproxy '*' --max-time 10 \
+      --resolve "$domain:443:127.0.0.1" --output /dev/null --write-out '%{http_code}' "https://$domain/") && [[ "$status" == 200 ]]; then
       return 0
     fi
     sleep 5
   done
   return 1
+}
+
+start_release() {
+  local dir
+  dir=$(release_dir "$1")
+  if [[ -e "$SUSPENDED" ]]; then
+    # Start only private services. Do not publish a release until resume.
+    compose "$dir" up -d --pull never --wait --wait-timeout "$WAIT_SECONDS" db api web || return 1
+    caddy_stopped "$dir" || return 1
+    echo "Private services healthy; publication remains suspended."
+    return 0
+  fi
+  compose "$dir" up -d --pull never --wait --wait-timeout "$WAIT_SECONDS" || return 1
+  wait_https "$dir"
+}
+
+# A stopped or absent Caddy is expected while publication is suspended.
+caddy_stopped() {
+  local dir=$1 ids id state
+  ids=$(compose "$dir" ps --all --quiet caddy) || return 1
+  while IFS= read -r id; do
+    [[ -n "$id" ]] || continue
+    state=$(docker inspect --format '{{.State.Running}} {{.State.Restarting}}' "$id") || return 1
+    [[ "$state" == 'false false' ]] || return 1
+  done <<< "$ids"
+}
+
+stop_caddy() {
+  local dir=$1 ids
+  ids=$(compose "$dir" ps --all --quiet caddy) || return 1
+  if [[ -n "$ids" ]]; then
+    compose "$dir" stop caddy || return 1
+  fi
+  caddy_stopped "$dir"
+}
+
+require_committed_release() {
+  [[ ! -e "$PENDING" ]] || die "Interrupted deployment; run recover first."
+  [[ "$current" != - ]] || die "No committed release."
+}
+
+suspend_publication() {
+  require_committed_release
+  # Record the intended state before stopping, so failure or interruption
+  # cannot allow a subsequent deployment to start Caddy automatically.
+  : > "$SUSPENDED"
+  stop_caddy "$(release_dir "$current")" || die "Cannot confirm Caddy stopped; suspension marker retained. Inspect and retry suspend."
+  echo "Publication suspended."
+}
+
+resume_cleanup() {
+  local result=$?
+  trap - EXIT
+  if [[ -e "$SUSPENDED" ]]; then
+    if ! stop_caddy "$(release_dir "$current")"; then
+      echo "Cannot confirm Caddy stopped; inspect the host and retry suspend." >&2
+      result=1
+    fi
+    echo "Suspension marker retained." >&2
+  fi
+  exit "$result"
+}
+
+resume_publication() {
+  require_committed_release
+  local dir
+  dir=$(release_dir "$current")
+  if [[ ! -e "$SUSPENDED" ]]; then
+    wait_https "$dir" || die "No suspension recorded and HTTPS check failed; inspect the host."
+    echo "Publication already resumed."
+    return 0
+  fi
+  # A suspended deployment may not have a Caddy container yet. Do not
+  # recreate or start its dependencies when publishing the committed release.
+  # If start or TLS validation fails (or the script is interrupted), stop
+  # Caddy again and retain the marker. Only a successful check clears it.
+  trap resume_cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  compose "$dir" up -d --no-deps --pull never caddy || die "Cannot start Caddy."
+  wait_https "$dir" || die "HTTPS check failed."
+  rm -f "$SUSPENDED"
+  trap - EXIT INT TERM
+  echo "Publication resumed."
 }
 
 write_state() {
@@ -98,6 +183,9 @@ recover() {
 
 switch_release() {
   local target=$1
+  if [[ -e "$SUSPENDED" && "$current" != - ]]; then
+    stop_caddy "$(release_dir "$current")" || die "Cannot confirm Caddy stopped; inspect and retry suspend."
+  fi
   # Validate and obtain every image before taking the running service down.
   validate "$target" || die "Invalid release."
   pull_release "$target" || die "Image pull failed; running release unchanged."
@@ -154,7 +242,15 @@ case "${1:-}" in
     recover || die "Recovery failed; pending state retained."
     echo "Recovery completed."
     ;;
+  suspend)
+    [[ $# -eq 1 ]] || die "Usage: deploy.sh suspend"
+    suspend_publication
+    ;;
+  resume)
+    [[ $# -eq 1 ]] || die "Usage: deploy.sh resume"
+    resume_publication
+    ;;
   *)
-    die "Usage: deploy.sh {deploy RELEASE_ID BUNDLE_DIR|rollback|recover}"
+    die "Usage: deploy.sh {deploy RELEASE_ID BUNDLE_DIR|rollback|recover|suspend|resume}"
     ;;
 esac

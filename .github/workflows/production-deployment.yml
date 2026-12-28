@@ -6,7 +6,7 @@ on:
       operation:
         description: Production operation
         type: choice
-        options: [deploy, rollback, recover]
+        options: [deploy, rollback, recover, suspend, resume]
         default: deploy
         required: true
       web_digest:
@@ -73,3 +73,15 @@ jobs:
         env:
           COMMAND_ID: ${{ steps.command.outputs.command_id }}
         run: bash deployment/wait-ssm.sh "$COMMAND_ID" "$EC2_INSTANCE_ID"
+      - name: Publication operation summary
+        if: inputs.operation == 'suspend' || inputs.operation == 'resume'
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            suspend)
+              printf '\nPublication suspended. Verify that HTTP and HTTPS are inaccessible from outside EC2. Deploy corrections while suspended; run resume only after approval.\n' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            resume)
+              printf '\nPublication resumed. Local HTTPS check succeeded. Run the Production Health Check and verify the site from outside EC2.\n' >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac

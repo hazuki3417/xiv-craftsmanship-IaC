@@ -44,11 +44,19 @@ class RequestTest(unittest.TestCase):
             self.assertNotIn("DB_PASSWORD", env)
             self.assertIn(ENV["WEB_DIGEST"], env)
 
-    def test_recovery_operations(self):
-        for operation in ("rollback", "recover"):
-            request = self.request(OPERATION=operation, WEB_DIGEST="", DOMAIN_NAME="")
-            command = request["Parameters"]["commands"][0]
-            self.assertTrue(shlex.split(command)[2].endswith(operation))
+    def test_non_deploy_operations(self):
+        for operation in ("rollback", "recover", "suspend", "resume"):
+            with self.subTest(operation=operation):
+                with patch.dict(os.environ, {"OPERATION": operation, "EC2_INSTANCE_ID": ENV["EC2_INSTANCE_ID"]}, clear=True):
+                    request = builder.build()
+                command = request["Parameters"]["commands"][0]
+                script = shlex.split(command)[2]
+                subprocess.run(["bash", "-n", "-c", script], check=True)
+                self.assertTrue(script.endswith(operation))
+                line = next(line for line in script.splitlines() if line.startswith("printf %s "))
+                with tarfile.open(fileobj=io.BytesIO(base64.b64decode(shlex.split(line)[2]))) as archive:
+                    self.assertEqual(archive.getnames(), ["deploy.sh"])
+                self.assertEqual(request["Comment"], f"xiv-craftsmanship {operation}")
 
     def test_invalid_input(self):
         for overrides in (
