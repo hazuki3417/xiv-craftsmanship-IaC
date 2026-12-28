@@ -10,7 +10,7 @@ Terraformで定義するデプロイ専用RoleをGitHub OIDCで引き受け、SS
 
 CD / Production Deployment をmainから手動実行する。production Environmentを作成し、許可ブランチをmainに限定し、利用可能な承認ルールを設定する。VariablesにAWS_REGION、AWS_ROLE_ARN、EC2_INSTANCE_ID、DOMAIN_NAMEを設定する。workflow_dispatchの実行は明示的な本番操作の承認後に限る。
 
-deployではWeb/API/DB/Caddyのsha256:付きDigestを入力する。rollback/recoverはDigest不要。リリースIDはmainのcommit SHA・run ID・attemptから生成する。実行履歴に入力とSSM command IDを残す。AWSアクセスキーやDBパスワードをGitHubに保存しない。
+deployではWeb/API/DB/Caddyのsha256:付きDigestを入力する。rollback/recover/suspend/resumeはDigest不要。リリースIDはmainのcommit SHA・run ID・attemptから生成する。実行履歴に入力とSSM command IDを残す。AWSアクセスキーやDBパスワードをGitHubに保存しない。
 
 レビュー済みスクリプトと設定を圧縮し、SSM Run Commandのパラメータで転送する。payloadは20,000 bytes以下に制限する。DBパスワードはEC2上でリリースごとに生成するため、SSMのコマンド履歴に秘密を含めない。GHCRが非公開の場合は初回構築時にrootのDockerへ読み取り専用の認証を別途安全に設定する。WorkflowではGHCRの秘密を転送しない。公開範囲・実際の認証方式は検証フェーズで確認する。
 
@@ -38,15 +38,19 @@ DBイメージのinit.sh成功後にzz-ready.shが完了マーカーを作る。
 sudo bash deploy.sh deploy RELEASE_ID /path/to/bundle
 sudo bash deploy.sh rollback
 sudo bash deploy.sh recover
+sudo bash deploy.sh suspend
+sudo bash deploy.sh resume
 ```
 
 リリースIDは一意とする。/opt/xiv-craftsmanship/releases配下に設定のスナップショットを保存し、stateに現在・直前のIDを記録する。パスワードを含むためroot以外に公開しない。flockで並行実行を禁止する。
 
-新イメージをpullしてから停止し、DBの匿名ボリュームを削除し、名前付きCaddyボリュームを保持したまま起動する。Composeの全サービスhealthy待機（最大900秒）と、ローカルのCaddyに対する公開ホスト名でのTLS検証付きHTTPリクエストを行う。DNSが設定済みであり、ACME証明書が取得可能である必要がある。外部ネットワークからのSmoke/E2Eは別途実施する。
+新イメージをpullしてから停止し、DBの匿名ボリュームを削除し、名前付きCaddyボリュームを保持したまま起動する。通常はComposeの全サービスhealthy待機（最大900秒）と、ローカルのCaddyに対する公開ホスト名でのTLS検証付きHTTP 200の確認を行う。DNSが設定済みであり、ACME証明書が取得可能である必要がある。外部ネットワークからのSmoke/E2Eは別途実施する。
 
 失敗時は最後に成功したリリースへ復旧し、初回失敗時は停止・削除する。復旧できてもデプロイは失敗終了する。強制終了などでpendingが残った場合は次回deploy/rollbackを拒否する。原因を調査し、recoverを実行して最後の確定リリースへ戻す。復旧に失敗した場合はpendingを保持する。旧イメージは自動削除しない。現行・直前を保護し、それ以外は承認後に個別整理する。EC2再作成ではローカルstateと証明書が失われるため、承認済みbundleから再デプロイする。
 
 ## 運用
+
+公開停止時は `/opt/xiv-craftsmanship/suspended` が作成され、Caddyだけが停止される。停止中のdeploy/rollback/recoverではDB・API・Webのみが起動され、Caddyは起動されない。resumeでは現在の確定リリースのCaddyだけが起動され、TLSとHTTP 200の確認が成功してから停止状態が解除される。停止・再開だけではDBの再初期化やリリースIDの変更は行われない。操作と失敗時の手順は[Runbook](../docs/operations/runbook.md#公開停止と再開)を参照。
 
 オンデマンドの状態確認、障害調査、復旧、ディスク整理の手順は[Runbook](../docs/operations/runbook.md)を参照。定期外形監視は行わず、必要時に手動Health Checkを実行する。
 
@@ -59,4 +63,4 @@ bash validate-release.sh
 docker compose config --quiet
 ```
 
-CIはComposeモデルとCaddyfile、Shell構文を検証する。実イメージのpull・起動、seed、HTTPS、外部Smoke Testは後続の実行検証で確認する。CaddyのCI構文検証には2-alpineを暫定使用し、本番はDigest固定とする。本番操作には明示的な承認が必要。
+CIはComposeモデルとCaddyfile、Shell構文、SSMリクエスト、公開停止・再開および停止中のリリース操作を検証する。公開操作のテストでは一時ディレクトリとDocker・curlの模擬コマンドを使用する。実イメージのpull・起動、seed、HTTPS、外部Smoke Testは後続の実行検証で確認する。CaddyのCI構文検証には2-alpineを暫定使用し、本番はDigest固定とする。本番操作には明示的な承認が必要。
